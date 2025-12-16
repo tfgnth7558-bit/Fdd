@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>마지막 열차는 도착하지 않았다</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+body{
+    margin:0;
+    background:#0f1021;
+    color:#eee;
+    font-family: "Malgun Gothic", sans-serif;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    height:100vh;
+}
+#game{
+    width:900px;
+    height:550px;
+    background:#1b1d3a;
+    display:flex;
+    border:4px solid #6b6fd8;
+}
+#left{
+    width:55%;
+    padding:15px;
+    display:flex;
+    flex-direction:column;
+}
+#right{
+    width:45%;
+    background:#22245a;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+}
+#status{
+    display:flex;
+    justify-content:space-between;
+    background:#33367a;
+    padding:6px 10px;
+    margin-bottom:10px;
+}
+#name{
+    font-weight:bold;
+    margin-bottom:5px;
+}
+#text{
+    flex:1;
+    line-height:1.8;
+    white-space:pre-wrap;
+}
+button{
+    width:100%;
+    padding:10px;
+    margin-top:6px;
+    background:#7b1fa2;
+    border:none;
+    color:white;
+    cursor:pointer;
+}
+button:hover{background:#9c27b0}
+canvas{
+    image-rendering: pixelated;
+}
+</style>
+</head>
+
+<body>
+<div id="game">
+    <div id="left">
+        <div id="status">
+            <div>❤️ <span id="hp">50</span></div>
+            <div>💰 <span id="money">100</span></div>
+            <div>🤝 <span id="trust">0</span></div>
+        </div>
+        <div id="name"></div>
+        <div id="text"></div>
+        <div id="choices"></div>
+    </div>
+    <div id="right">
+        <canvas id="cv" width="240" height="320"></canvas>
+    </div>
+</div>
+
+<script>
+// ===== 게임 상태 =====
+let state={
+    hp:50,
+    money:100,
+    trust:{A:0,B:0,C:0},
+    scene:"start"
+};
+
+const scenes={
+start:{
+    name:"",
+    char:"P",
+    text:"안개 낀 역, 밤 11시 59분.\n열차는 오지 않았다.\n하지만 이 밤은 아직 끝나지 않았다.",
+    choices:[
+        ["경찰을 만난다","A1"],
+        ["편의점으로 간다","B1"],
+        ["서점으로 간다","C1"]
+    ]
+},
+A1:{
+    name:"도윤",
+    char:"A",
+    text:"\"이 시간에 혼자 다니면 위험해요.\"\n그는 경계하면서도 당신을 떠나보내지 않는다.",
+    effect:()=>state.trust.A+=2,
+    choices:[
+        ["함께 조사한다","A2"]
+    ]
+},
+A2:{
+    name:"도윤",
+    char:"A",
+    text:"\"혼자보단… 둘이 나을지도 모르겠네요.\"\n그의 말투가 조금 부드러워졌다.",
+    effect:()=>state.trust.A+=3,
+    choices:[
+        ["그와 남는다","END_A"]
+    ]
+},
+B1:{
+    name:"세진",
+    char:"B",
+    text:"\"밤이 길수록 웃어야죠.\"\n가벼운 웃음 뒤에 피로가 보인다.",
+    effect:()=>state.trust.B+=2,
+    choices:[
+        ["이야기를 들어준다","B2"]
+    ]
+},
+B2:{
+    name:"세진",
+    char:"B",
+    text:"\"오늘은… 웃지 않아도 괜찮겠죠?\"\n그는 처음으로 진지해졌다.",
+    effect:()=>state.trust.B+=3,
+    choices:[
+        ["곁에 남는다","END_B"]
+    ]
+},
+C1:{
+    name:"하린",
+    char:"C",
+    text:"\"시간은 흐르지 않는 게 아니라, 우리가 멈춘 겁니다.\"",
+    effect:()=>state.trust.C+=2,
+    choices:[
+        ["그의 말을 묻는다","C2"]
+    ]
+},
+C2:{
+    name:"하린",
+    char:"C",
+    text:"\"당신은 이 밤에 머무를 이유가 있나요?\"\n그의 시선이 처음으로 당신을 향한다.",
+    effect:()=>state.trust.C+=3,
+    choices:[
+        ["같은 밤에 남는다","END_C"]
+    ]
+},
+END_A:{
+    name:"",
+    char:"A",
+    text:"열차는 오지 않았다.\n하지만 도윤은 떠나지 않았다.\n이 밤은 더 이상 혼자가 아니었다.",
+    choices:[]
+},
+END_B:{
+    name:"",
+    char:"B",
+    text:"열차는 오지 않았다.\n웃음 대신, 따뜻한 침묵이 남았다.",
+    choices:[]
+},
+END_C:{
+    name:"",
+    char:"C",
+    text:"열차는 오지 않았다.\n시간은 멈췄지만, 의미는 남았다.",
+    choices:[]
+}
+};
+
+// ===== 픽셀 캐릭터 그리기 =====
+const cv=document.getElementById("cv");
+const ctx=cv.getContext("2d");
+
+function drawChar(type){
+    ctx.clearRect(0,0,240,320);
+    ctx.scale(4,4);
+
+    if(type==="P"){
+        ctx.fillStyle="#ffd966";
+        ctx.fillRect(20,10,20,20);
+        ctx.fillStyle="#f2c9a0";
+        ctx.fillRect(24,24,12,14);
+    }
+    if(type==="A"){
+        ctx.fillStyle="#333";
+        ctx.fillRect(18,10,24,18);
+        ctx.fillStyle="#c19a6b";
+        ctx.fillRect(24,26,12,14);
+    }
+    if(type==="B"){
+        ctx.fillStyle="#4dd0e1";
+        ctx.fillRect(18,10,24,22);
+        ctx.fillStyle="#f2c9a0";
+        ctx.fillRect(24,28,12,14);
+    }
+    if(type==="C"){
+        ctx.fillStyle="#555";
+        ctx.fillRect(18,10,24,18);
+        ctx.fillStyle="#d7ccc8";
+        ctx.fillRect(24,26,12,14);
+        ctx.strokeStyle="#fff";
+        ctx.strokeRect(24,30,12,6);
+    }
+    ctx.setTransform(1,0,0,1,0,0);
+}
+
+// ===== 씬 렌더 =====
+function render(){
+    const s=scenes[state.scene];
+    document.getElementById("name").textContent=s.name;
+    document.getElementById("text").textContent=s.text;
+    drawChar(s.char);
+
+    const ch=document.getElementById("choices");
+    ch.innerHTML="";
+    if(s.effect) s.effect();
+
+    s.choices.forEach(c=>{
+        const b=document.createElement("button");
+        b.textContent=c[0];
+        b.onclick=()=>{state.scene=c[1];render();};
+        ch.appendChild(b);
+    });
+}
+render();
+</script>
+</body>
+</html>
